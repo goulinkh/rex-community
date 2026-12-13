@@ -22,7 +22,11 @@ if [[ $arch == aarch64 ]]; then
 else
   pacman -Sy --noconfirm --needed archlinux-keyring
 fi
-pacman -Su --noconfirm --needed base-devel sudo curl
+pacman -Su --noconfirm --needed base-devel sudo curl zstd
+
+# Arch Linux ARM defaults to .pkg.tar.xz. Use the same release asset format
+# on both architectures, without changing defaults on users' machines.
+printf "\nPKGEXT='.pkg.tar.zst'\n" >> /etc/makepkg.conf
 
 useradd --create-home builder
 printf 'builder ALL=(root) NOPASSWD: /usr/bin/pacman\n' > /etc/sudoers.d/rex-build
@@ -34,7 +38,11 @@ runuser -u builder -- makepkg --syncdeps --noconfirm
 
 shopt -s nullglob
 packages=(rex-community-*"-$arch.pkg.tar.zst")
-test "${#packages[@]}" = 1
+if (( ${#packages[@]} != 1 )); then
+  printf 'Expected one %s .pkg.tar.zst package. makepkg paths:\n' "$arch" >&2
+  runuser -u builder -- makepkg --packagelist >&2
+  exit 1
+fi
 pacman -U --noconfirm "${packages[0]}"
 
 # Catch a wrong architecture, missing runtime libraries or a broken QML load
