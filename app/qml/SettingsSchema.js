@@ -35,7 +35,7 @@ var rows = [
 
     // Interface
     { key: "colorScheme", page: "interface", section: "Appearance", control: "segmented",
-      title: "Color scheme", desc: "Follow the system appearance, or lock Light or Dark mode.",
+      title: "Color scheme", desc: "Follow the desktop appearance (including Omarchy), or lock Light or Dark mode.",
       choices: [{ id: "auto", title: "Auto" }, { id: "light", title: "Light" }, { id: "dark", title: "Dark" }],
       action: "client.setting.interface.appearance.scheme", paletteTitle: "Color Scheme" },
     { key: "cornerStyle", page: "interface", section: "Appearance", control: "segmented",

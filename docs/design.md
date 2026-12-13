@@ -87,7 +87,9 @@ Rex Community Client reproduces these as mixes of the pane color toward the text
 
 ## Theme tokens
 
-Colors come from the chosen built-in or custom Rex theme: one for Light mode and one for Dark. The Auto color scheme picks between them from the desktop's preference, which Qt reads (on GNOME through the settings portal), and switches live. Imported Ghostty and iTerm themes join the same galleries.
+Native installs on Omarchy follow its current colors by default in Auto mode. The client watches `~/.local/state/omarchy/current` for theme switches and uses `omarchy-theme-color` when available to resolve `colors.toml`. It also reads the shell's active border from `shell.toml` and uses Omarchy's monospace font.
+
+When color sync is off, the Auto scheme picks the light or dark Rex theme based on Omarchy's current mode or Qt's desktop preference. An explicit Light or Dark selection overrides Auto. Imported Ghostty and iTerm themes join the same galleries. The snap uses Rex themes and Qt's desktop preference; it does not read Omarchy's state.
 
 | Rex element | Source |
 | --- | --- |

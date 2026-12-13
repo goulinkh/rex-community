@@ -69,6 +69,7 @@ usual "Rex server isn't installed" screen.
 | Starting or stopping the local server | Not possible; use `rex server start` / `stop` on the host. The client says so. |
 | Port forwarding when clicking a remote URL (`rex forward`) | Not possible; the client says so. |
 | Agent integrations (`rex skill`) | Not possible; the client says so. |
+| Omarchy theme sync | Native package only; see [Omarchy and Arch Linux](../README.md#omarchy-and-arch-linux-native-no-snap). |
 | Hyprland corners, Ghostty font size, GNOME font | Not available: they read dotfiles or run host commands. Built-in themes, imported themes and the font settings still work. |
 | Notifications, opening links, clipboard | Work through the `desktop` interface and portals. Checked in the sandbox: `Notify` is accepted, with the snap's icon path and OSC 9 messages. |
 | Notification sounds | The snap ships the freedesktop sound theme and `paplay`, which plays through the host's PulseAudio or PipeWire server (`audio-playback`). |

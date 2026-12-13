@@ -1,0 +1,100 @@
+name: Native Arch packages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare the package sources
+        run: |
+          source packaging/arch/PKGBUILD
+          test "$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)" = "$pkgver"
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$pkgver"
+          fi
+          mkdir -p "$RUNNER_TEMP/arch-src" "$RUNNER_TEMP/arch-dist"
+          cp packaging/arch/{PKGBUILD,ci-build.sh} "$RUNNER_TEMP/arch-src/"
+          # Same name and layout that makepkg expects from GitHub on tagged builds.
+          git archive --prefix="$_srcdir-$pkgver/" -o "$RUNNER_TEMP/arch-src/$pkgname-$pkgver.tar.gz" HEAD
+
+      - name: Import the signed Arch Linux ARM root filesystem
+        if: matrix.arch == 'aarch64'
+        run: |
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          cd "$RUNNER_TEMP"
+          file=ArchLinuxARM-aarch64-latest.tar.gz
+          mirror=https://de3.mirror.archlinuxarm.org/os
+          curl --retry 3 -fsSLO "$mirror/$file"
+          curl --retry 3 -fsSLO "$mirror/$file.sig"
+          # Fingerprint from https://archlinuxarm.org/about/package-signing
+          fingerprint=68B3537F39A313B3E574D06777193F152BDBE6A6
+          curl --retry 3 -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$fingerprint" -o arm.asc
+          gpg --batch --import arm.asc
+          gpg --batch --export "$fingerprint" > arm.gpg
+          test -s arm.gpg
+          gpgv --keyring "$PWD/arm.gpg" "$file.sig" "$file"
+          docker import --platform linux/arm64 "$file" rex-archlinuxarm:ci
+          rm "$file"
+
+      - name: Build, install, and smoke-test the pacman package
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          case "$ARCH" in
+            x86_64) image=archlinux:base-devel ;;
+            aarch64) image=rex-archlinuxarm:ci ;;
+          esac
+          docker run --rm \
+            -v "$RUNNER_TEMP/arch-src:/source:ro" \
+            -v "$RUNNER_TEMP/arch-dist:/dist" \
+            "$image" /bin/bash /source/ci-build.sh "$ARCH"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rex-community-arch-${{ matrix.arch }}
+          path: ${{ runner.temp }}/arch-dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rex-community-arch-*
+          merge-multiple: true
+          path: dist
+      - name: Publish both architectures to GitHub Releases
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum ./*.pkg.tar.zst > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*.pkg.tar.zst SHA256SUMS

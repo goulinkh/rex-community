@@ -1,7 +1,7 @@
-//! Design tokens: the chosen built-in or custom theme, plus what the desktop
-//! sets (GNOME's interface font, Ghostty's font size, and Hyprland's
-//! rounding, borders and animations), refreshed live on Hyprland config
-//! reloads.
+//! Design tokens from Rex themes and the desktop: native Omarchy colors,
+//! GNOME's interface font, Ghostty's font size, and Hyprland decorations.
+
+mod omarchy;
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -87,6 +87,7 @@ struct PaletteTheme {
 struct ThemeConfig {
     /// The desktop's light or dark preference, which "auto" follows.
     system_light: bool,
+    follow_omarchy: bool,
     color_scheme: String,
     light_theme_id: String,
     dark_theme_id: String,
@@ -99,6 +100,7 @@ impl Default for ThemeConfig {
     fn default() -> Self {
         Self {
             system_light: false,
+            follow_omarchy: true,
             color_scheme: "auto".into(),
             light_theme_id: "merino-light".into(),
             dark_theme_id: "merino-dark".into(),
@@ -167,6 +169,11 @@ impl cxx_qt::Initialize for qobject::Theme {
         self.as_mut().reload_now();
         let qt = self.qt_thread();
 
+        if let Some(dir) = omarchy::current_dir() {
+            let qt = qt.clone();
+            std::thread::spawn(move || omarchy::watch(&dir, || reload_from(&qt)));
+        }
+
         // Hyprland config reloads change rounding, gaps and animations.
         std::thread::spawn(move || {
             let (Ok(runtime), Ok(sig)) =
@@ -214,6 +221,7 @@ impl qobject::Theme {
         };
         let next = ThemeConfig {
             system_light: v["systemMode"].as_str() == Some("light"),
+            follow_omarchy: v["followOmarchy"].as_bool().unwrap_or(true),
             color_scheme: match v["colorScheme"].as_str().unwrap_or("auto") {
                 "light" => "light".into(),
                 "dark" => "dark".into(),
@@ -903,18 +911,27 @@ fn read_tokens() -> Value {
     let obj = t.as_object_mut().unwrap();
 
     let cfg = theme_config().lock().unwrap().clone();
-    // The chosen built-in or custom Rex theme for the current mode.
+    let omarchy = omarchy::current_dir();
+    let colors = omarchy.as_deref().and_then(omarchy::Colors::read);
+    let follow = cfg.follow_omarchy && cfg.color_scheme == "auto";
+    let active = colors.as_ref().filter(|_| follow);
+    obj.insert("omarchyAvailable".into(), omarchy.is_some().into());
+    obj.insert("omarchy".into(), active.is_some().into());
+    // Use Rex defaults for any tokens missing from the current Omarchy theme.
     {
+        let dark_or_light = if cfg.system_light { "light" } else { "dark" };
         let effective_mode = match cfg.color_scheme.as_str() {
-            "light" => "light",
-            "dark" => "dark",
-            _ if cfg.system_light => "light",
-            _ => "dark",
+            mode @ ("light" | "dark") => mode,
+            _ => colors.as_ref().map(omarchy::Colors::mode).unwrap_or(dark_or_light),
         };
-        let target_id = if effective_mode == "light" { &cfg.light_theme_id } else { &cfg.dark_theme_id };
-        let fallback_id = if effective_mode == "light" { "merino-light" } else { "merino-dark" };
+        let (target_id, fallback_id) = if effective_mode == "light" {
+            (&cfg.light_theme_id, "merino-light")
+        } else {
+            (&cfg.dark_theme_id, "merino-dark")
+        };
         let all = load_all_themes();
-        if let Some(chosen) = all.iter().find(|t| t.id == *target_id).or_else(|| all.iter().find(|t| t.id == fallback_id)) {
+        let id = if active.is_some() { fallback_id } else { target_id };
+        if let Some(chosen) = all.iter().find(|t| t.id == id).or_else(|| all.iter().find(|t| t.id == fallback_id)) {
             let is_light = chosen.appearance == "light";
             let chrome_bg = if is_light {
                 mix(&chosen.background, &chosen.foreground, 0.055)
@@ -934,6 +951,13 @@ fn read_tokens() -> Value {
             obj.insert("accent".into(), accent.into());
             obj.insert("palette".into(), chosen.ansi.iter().map(|c| Value::from(c.as_str())).collect::<Vec<_>>().into());
         }
+    }
+
+    if let Some(colors) = active {
+        colors.apply(obj);
+    }
+    if let Some(dir) = &omarchy {
+        omarchy::apply_desktop_settings(dir, obj, active.is_some());
     }
 
     // When "Tint with theme" is off, keep UI surfaces neutral while terminals

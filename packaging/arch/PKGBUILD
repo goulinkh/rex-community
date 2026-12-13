@@ -1,5 +1,5 @@
 pkgname=rex-community
-pkgver=0.1.2
+pkgver=0.1.3
 pkgrel=1
 pkgdesc='Unofficial Linux client for Rex, until Superlogical ships an official one'
 arch=('x86_64' 'aarch64')
@@ -11,8 +11,10 @@ options=('!debug' '!lto')
 depends=('qt6-base>=6.9' 'qt6-declarative>=6.9' 'qt6-wayland' 'qt6-svg' 'fontconfig'
          'libxkbcommon' 'wayland' 'hicolor-icon-theme')
 optdepends=('rex: run a local Rex server'
-            'openssh: connect to remote hosts over SSH')
-makedepends=('cargo' 'lld' 'pkgconf' 'qt6-shadertools')
+            'openssh: connect to remote hosts over SSH'
+            'libpulse: play notification sounds with paplay'
+            'sound-theme-freedesktop: provide fallback notification sounds')
+makedepends=('rust' 'lld' 'pkgconf' 'qt6-shadertools')
 # libghostty-vt is built from Ghostty's own release and linked in statically,
 # so the package doesn't need Ghostty installed. Keep the version and hashes
 # in step with scripts/build-libghostty-vt.sh, which applies the fixes in

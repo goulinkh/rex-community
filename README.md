@@ -11,7 +11,7 @@ Unofficial Linux client for [Rex](https://www.superlogical.com/rex/docs/), until
 - Native Wayland client for local and remote (`ssh://`, `http://`, `https://`, Tailscale) Rex servers
 - Terminal rendering backed by statically linked `libghostty-vt` (Kitty graphics, ligatures, cursor styles, OSC 52 clipboard, clickable links with automatic SSH port forwarding)
 - Tiled splits, multi-pane floating windows, pane zoom, drag-and-drop tabs/panes, and session/tab activity tracking
-- Built-in Rex themes that follow the system's light or dark mode, plus Ghostty/iTerm theme import
+- Live Omarchy theme sync on native installs, plus built-in Rex themes and Ghostty/iTerm theme import
 - Command Palette, interactive Settings window, and customizable keyboard shortcuts
 
 ## Installing
@@ -33,6 +33,26 @@ Don't run `sudo apt install rex` before that: Ubuntu's own archive has an unrela
 
 When the client can't find a server, it shows these same commands with a Copy button.
 
+### Omarchy and Arch Linux (native, no Snap)
+
+Download the native pacman package from [GitHub Releases](https://github.com/goulinkh/rex-community/releases/latest). Pick `aarch64` for 64-bit ARM or `x86_64` for Intel/AMD (`uname -m` shows which one you need). Update your system first, then install the downloaded file. For example, on ARM64:
+
+```sh
+sudo pacman -Syu
+sudo pacman -U ./rex-community-0.1.3-1-aarch64.pkg.tar.zst
+```
+
+Launch **Rex Community Client** from your app launcher, or run `rex-community`. The native client connects directly to the Rex server; it doesn't need `snapd` or the snap bridge.
+
+On Omarchy, **Settings → Themes → Follow Omarchy theme** is on by default. Switching themes in Omarchy updates both the client and its terminals without a restart. Choose a Rex theme to turn off color sync, or lock Light or Dark under **Settings → Interface** to pause it. Omarchy's monospace font and Hyprland's window settings are still available.
+
+To build the package yourself instead, use the included [PKGBUILD](packaging/arch/PKGBUILD) on a matching Arch or Arch Linux ARM system with `base-devel` installed:
+
+```sh
+cd packaging/arch
+makepkg -si
+```
+
 ### Snap
 
 Once published to the Snap Store, install Rex Community Client on Ubuntu or any Linux distribution with `snapd`:
@@ -47,7 +67,7 @@ The snap is sandboxed and can't reach your local Rex server on its own. Install 
 sh /snap/rex-community/current/bin/rex-host-bridge
 ```
 
-It adds a systemd user socket that forwards the snap's connections to the server. Remote servers work without it. A few features that need the host's `rex` command or your dotfiles aren't available in the snap: starting and stopping the server, port forwarding, agent integrations, and reading desktop settings such as Hyprland's corners.
+It adds a systemd user socket that forwards the snap's connections to the server. Remote servers work without it. A few features that need the host's `rex` command or your dotfiles aren't available in the snap: starting and stopping the server, port forwarding, agent integrations, Omarchy theme sync, and reading desktop settings such as Hyprland's corners.
 
 To build the `.snap` package locally from this repository:
 
@@ -58,22 +78,13 @@ sudo snap install ./rex-community_*.snap --dangerous
 
 See [docs/snap.md](docs/snap.md) for what works in the snap, how the bridge works, and the release checklist.
 
-### Arch Linux
-
-Download or use the included [PKGBUILD](packaging/arch/PKGBUILD) and build/install it with `makepkg`:
-
-```sh
-cd packaging/arch
-makepkg -si
-```
-
 ### Build from source
 
 Rex Community Client targets Wayland and builds on any modern Linux distribution with Qt 6.9+ and Rust 1.90+.
 
 Dependencies:
 
-- Rust 1.90+ (`cargo`)
+- Rust 1.90+ (`cargo`) and the LLVM linker (`lld`)
 - Qt 6.9+ development packages: Base, Declarative (Qt Quick), Wayland, SVG, and ShaderTools
   - **Arch:** `qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools pkgconf`
   - **Fedora:** `qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtwayland-devel qt6-qtsvg-devel qt6-qtshadertools-devel pkgconf-pkg-config`

@@ -11,8 +11,8 @@ Flickable {
     readonly property var allThemes: Theme.themesJson ? JSON.parse(Theme.themesJson) : []
     readonly property var lightThemes: allThemes.filter(t => t.appearance === "light")
     readonly property var darkThemes: allThemes.filter(t => t.appearance === "dark")
-    readonly property bool lightActive: Style.t.mode === "light"
-    readonly property bool darkActive: Style.t.mode !== "light"
+    readonly property bool lightActive: !Style.t.omarchy && Style.t.mode === "light"
+    readonly property bool darkActive: !Style.t.omarchy && Style.t.mode !== "light"
     property string importPath: ""
     property bool showImportBar: false
     property string importError: ""
@@ -21,6 +21,7 @@ Flickable {
     property string newThemeName: ""
 
     function pickTheme(t) {
+        Prefs.themeSource = "rex";
         if (t.appearance === "light") {
             Prefs.lightThemeId = t.id;
             if (Prefs.colorScheme === "dark") Prefs.colorScheme = "light";
@@ -42,6 +43,7 @@ Flickable {
             importPath = "";
             showImportBar = false;
             importNote = "Imported “" + res.name + "” into " + (res.appearance === "light" ? "Light Mode." : "Dark Mode.");
+            Prefs.themeSource = "rex";
             if (res.appearance === "light") Prefs.lightThemeId = res.id;
             else Prefs.darkThemeId = res.id;
         } else {
@@ -57,6 +59,7 @@ Flickable {
         if (res.ok) {
             newThemeName = "";
             newThemeMode = "";
+            Prefs.themeSource = "rex";
             if (res.appearance === "light") Prefs.lightThemeId = res.id;
             else Prefs.darkThemeId = res.id;
         } else {
@@ -275,7 +278,7 @@ Flickable {
                             delegate: SwatchCard {
                                 required property var modelData
                                 theme: modelData
-                                selected: gal.selectedId === modelData.id
+                                selected: !Style.t.omarchy && gal.selectedId === modelData.id
                                 onPicked: gal.themePicked(modelData)
                                 onRemoved: {
                                     if (Theme.deleteCustomTheme(modelData.id)) {
@@ -310,6 +313,30 @@ Flickable {
         y: 18
         width: page.width - 48
         spacing: 20
+
+        SettingGroup {
+            title: "System Theme"
+            visible: !!Style.t.omarchyAvailable
+            note: "Picking a Rex theme below turns off Omarchy color sync."
+            SettingRow {
+                title: "Follow Omarchy theme"
+                desc: Prefs.themeSource === "omarchy" && Prefs.colorScheme !== "auto"
+                    ? "Paused while Light or Dark is locked in Interface settings."
+                    : Style.t.themeName ? "Current: " + Style.t.themeName : "Use the current Omarchy palette."
+                Row {
+                    spacing: 8
+                    SettingButton { text: "Reload"; icon: "refresh-cw"; onClicked: Theme.reload() }
+                    SettingSwitch {
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: Prefs.themeSource === "omarchy"
+                        onToggled: on => {
+                            Prefs.themeSource = on ? "omarchy" : "rex";
+                            if (on) Prefs.colorScheme = "auto";
+                        }
+                    }
+                }
+            }
+        }
 
         // Inline "+ New" theme prompt when clicked.
         SettingGroup {

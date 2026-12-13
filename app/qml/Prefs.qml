@@ -40,7 +40,8 @@ Settings {
     property bool focusFollowsMouse: false
     property string floatingTaskbarCorner: "bottom-right" // top-left, top-right, bottom-left, bottom-right
 
-    // Themes.
+    // Themes. Ignored outside native Omarchy installs.
+    property string themeSource: "omarchy"            // omarchy, rex
     property string lightThemeId: "merino-light"
     property string darkThemeId: "merino-dark"
     property bool lightUseExtendedPalette: true

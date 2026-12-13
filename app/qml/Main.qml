@@ -203,6 +203,7 @@ Window {
             // Qt reads the desktop's preference (GNOME's through the portal).
             systemMode: Qt.styleHints.colorScheme === Qt.ColorScheme.Light ? "light" : "dark",
             colorScheme: Prefs.colorScheme || "auto",
+            followOmarchy: Prefs.themeSource !== "rex",
             lightId: Prefs.lightThemeId || "merino-light",
             darkId: Prefs.darkThemeId || "merino-dark",
             tintWithTheme: Prefs.tintWithTheme,
@@ -414,6 +415,7 @@ Window {
         function onAutobalanceSplitsChanged() { Workspace.setAutobalanceSplits(Prefs.autobalanceSplits); }
         function onTerminalStartupCommandChanged() { Workspace.setStartupCommand(Prefs.terminalStartupCommand); }
         function onColorSchemeChanged() { root.syncTheme(); }
+        function onThemeSourceChanged() { root.syncTheme(); }
         function onLightThemeIdChanged() { root.syncTheme(); }
         function onDarkThemeIdChanged() { root.syncTheme(); }
         function onTintWithThemeChanged() { root.syncTheme(); }
