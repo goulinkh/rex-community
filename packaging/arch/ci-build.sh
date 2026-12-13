@@ -10,6 +10,12 @@ export LANG=C.UTF-8
 if [[ $arch == aarch64 ]]; then
   # The upstream rootfs ships HTTP mirrors and an uninitialized local keyring.
   printf 'Server = https://de3.mirror.archlinuxarm.org/$arch/$repo\n' > /etc/pacman.d/mirrorlist
+  # Docker's default seccomp profile blocks pacman's Landlock calls. Match
+  # the official x86_64 image: turn off only the downloader's filesystem
+  # sandbox inside this container. Package signatures are still checked.
+  if ! grep -Fxq 'DisableSandboxFilesystem' /etc/pacman.conf; then
+    sed -i '/^\[options\]/a DisableSandboxFilesystem' /etc/pacman.conf
+  fi
   pacman-key --init
   pacman-key --populate archlinuxarm
   pacman -Sy --noconfirm --needed archlinuxarm-keyring
